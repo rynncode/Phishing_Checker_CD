@@ -11,18 +11,23 @@ How it works (one URL):
        - Page NOT downloaded -> URL-only model (17 features), clearly marked
   4. A few transparent rules (rules.py) adjust the final verdict.
 """
+import html
+
 import pandas as pd
 import streamlit as st
+
+import style
 
 from features import (APPROXIMATE_FEATURES, FEATURE_DESCRIPTIONS, extract_features, fetch_page,
                       normalize_url)
 from model import SELECTED_FEATURES, URL_FEATURES, build_models
 from rules import FREE_HOSTS, PHISHING, SAFE, SUSPICIOUS, decide, load_allowlist
 
-st.set_page_config(page_title="Phishing Website Checker", page_icon="🎣", layout="wide")
+st.set_page_config(page_title="Phishing Website Checker", page_icon=style.favicon(), layout="wide")
+st.markdown(style.inject(), unsafe_allow_html=True)
 
-COLORS = {SAFE: "#1b8a3a", SUSPICIOUS: "#c98a00", PHISHING: "#c62828"}
-ICONS = {SAFE: "✅", SUSPICIOUS: "⚠️", PHISHING: "🚫"}
+# verdict -> look of the result banner (see style.py)
+KINDS = {SAFE: "safe", SUSPICIOUS: "suspicious", PHISHING: "phishing"}
 
 
 # ----------------------------------------------------------------------------- load once
@@ -65,15 +70,12 @@ with st.sidebar:
     st.caption(f"Popular-site list: {allowlist_source}")
 
 # ----------------------------------------------------------------------------- header
-st.title("🎣 Phishing Website Checker")
-st.caption("CST 9/L – Machine Learning · Group CD · Random Forest trained on Tan's Phishing_Legitimate_full.csv")
+st.markdown(style.hero_html(
+    title_lines=["Phishing", "Website", "Checker"], highlight="Phishing",
+    kicker="CST 9/L &ndash; Machine Learning &middot; Group CD",
+    caption="Random Forest trained on Tan's Phishing_Legitimate_full.csv"), unsafe_allow_html=True)
 
-st.warning(
-    "**School project, not a security tool.** The model learned from websites collected in 2015–2017. "
-    "On modern websites it makes many more mistakes (see the *Limitations* tab). "
-    "Never type a password into a site just because this app says it is safe.", icon="🎓")
-
-tab_check, tab_about = st.tabs(["🔍 Check a website", "📘 How it works & limitations"])
+tab_check, tab_about = st.tabs(["Check a website", "How it works & limitations"])
 
 # ----------------------------------------------------------------------------- main tab
 with tab_check:
@@ -121,11 +123,8 @@ with tab_check:
         verdict = result["verdict"]
 
         # ---------------- show the result
-        st.markdown(
-            f"<div style='padding:18px 22px;border-radius:12px;background:{COLORS[verdict]};color:white'>"
-            f"<div style='font-size:30px;font-weight:700'>{ICONS[verdict]} {verdict}</div>"
-            f"<div style='font-size:15px;opacity:.95'>{result['site'] or url}</div></div>",
-            unsafe_allow_html=True)
+        st.markdown(style.verdict_html(verdict, html.escape(result["site"] or url), KINDS[verdict]),
+                    unsafe_allow_html=True)
         st.write("")
 
         c1, c2, c3 = st.columns(3)
@@ -135,33 +134,32 @@ with tab_check:
 
         if mode == "full":
             st.success(f"The page was downloaded ({info['links']} links, {info['resources']} resources, "
-                       f"{info['forms']} forms), so the **full 34-feature model** was used.", icon="🌐")
+                       f"{info['forms']} forms), so the **full 34-feature model** was used.")
         else:
             st.error(
                 f"**The page could not be downloaded:** {page['error']}  \n"
                 "So only the **17 URL features** were used (URL-only model). This is much less reliable: "
-                "on the 2024 PhiUSIIL test the URL-only model reached F1 0.457 and missed about 2 of 3 phishing URLs.",
-                icon="📉")
+                "on the 2024 PhiUSIIL test the URL-only model reached F1 0.457 and missed about 2 of 3 phishing URLs.")
 
         if verdict != result["model_verdict"]:
             st.info(f"The rules changed the verdict from **{result['model_verdict']}** (model) to **{verdict}**. "
-                    "See the reasons below.", icon="⚖️")
+                    "See the reasons below.")
 
         # Rules that fired
-        st.subheader("Rules checked")
+        st.markdown(style.section_label("01", "Rules checked"), unsafe_allow_html=True)
         if result["rules"]:
             st.table(pd.DataFrame(result["rules"], columns=["Rule", "Effect", "Why"]))
         else:
             st.write("No rule applied. The verdict comes from the model alone.")
 
         # Feature table
-        st.subheader("Features the model saw")
+        st.markdown(style.section_label("02", "Features the model saw"), unsafe_allow_html=True)
         used = SELECTED_FEATURES if mode == "full" else URL_FEATURES
         rows = []
         for f in used:
             rows.append({
                 "Feature": f,
-                "Meaning": FEATURE_DESCRIPTIONS[f] + (" ⚠️ approx." if f in APPROXIMATE_FEATURES else ""),
+                "Meaning": FEATURE_DESCRIPTIONS[f] + (" (approx.)" if f in APPROXIMATE_FEATURES else ""),
                 "This site": round(feats[f], 3),
                 "Avg. legitimate (training)": round(typical_legit[f], 3),
                 "Avg. phishing (training)": round(typical_phish[f], 3),
@@ -169,7 +167,7 @@ with tab_check:
             })
         table = pd.DataFrame(rows).sort_values("Importance in model", ascending=False)
         st.dataframe(table, hide_index=True, width="stretch")
-        st.caption("⚠️ approx. = Tan never published the exact rule for this feature, so our extractor uses our best "
+        st.caption("(approx.) = Tan never published the exact rule for this feature, so our extractor uses our best "
                    "reading of the definition. Importance = how much the full model relies on the feature overall.")
         if page["ok"] and page["final_url"].rstrip("/") != normalize_url(url).rstrip("/"):
             st.caption(f"Page downloaded from: {page['final_url']}")

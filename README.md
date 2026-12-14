@@ -22,6 +22,8 @@ built-in list.
 | File | What it does |
 |---|---|
 | `app.py` | The web page (Streamlit) |
+| `style.py` | Look of the page only: colors, fonts and the pixel-art creatures (no detection logic) |
+| `.streamlit/config.toml` | Streamlit theme: dark burgundy/orange colors, Syne and Azeret Mono fonts |
 | `model.py` | Trains the Random Forest exactly like the notebook (cleaning, 80/20 split, 34 features, random_state 42) |
 | `features.py` | `extract_features()` – ONE function that turns a URL + its HTML into the dataset's features; `fetch_page()` downloads the HTML |
 | `rules.py` | The rule layer: popular-site allowlist, free-host flag, IP / punycode / `@` checks, suspicious middle zone |
